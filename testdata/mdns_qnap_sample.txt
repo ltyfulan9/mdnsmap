@@ -1,0 +1,64 @@
+# mDNS / DNS-SD sample for parser regression.
+services:
+  9/tcp workstation:
+    Name=slw-nas [24:5e:be:69:a3:13]
+    IPv4=192.168.1.100
+    IPv6=fe80::265e:beff:fe69:a313
+    Hostname=slw-nas.local
+    TTL=10
+  5000/tcp http:
+    Name=slw-nas
+    IPv4=192.168.1.100
+    IPv6=fe80::265e:beff:fe69:a313
+    Hostname=slw-nas.local
+    TTL=10
+    path=/
+  445/tcp smb:
+    Name=slw-nas
+    IPv4=192.168.1.100
+    IPv6=fe80::265e:beff:fe69:a313
+    Hostname=slw-nas.local
+    TTL=10
+  5000/tcp qdiscover:
+    Name=slw-nas
+    IPv4=192.168.1.100
+    IPv6=fe80::265e:beff:fe69:a313
+    Hostname=slw-nas.local
+    TTL=10
+    accessType=https
+    accessPort=86
+    model=TS-X64
+    displayModel=TS-464C
+    fwVer=5.2.9
+    fwBuildNum=20260214
+  device-info:
+    Name=slw-nas
+    IPv4=192.168.1.100
+    IPv6=fe80::265e:beff:fe69:a313
+    Hostname=slw-nas.local
+    TTL=10
+    model=Xserve
+  548/tcp afpovertcp:
+    Name=slw-nas
+    IPv4=192.168.1.100
+    IPv6=fe80::265e:beff:fe69:a313
+    Hostname=slw-nas.local
+    TTL=10
+answers:
+  PTR:
+    _workstation._tcp.local
+    _http._tcp.local
+    _smb._tcp.local
+    _qdiscover._tcp.local
+    _device-info._tcp.local
+    _afpovertcp._tcp.local
+  SRV:
+    slw-nas._workstation._tcp.local slw-nas.local:9 ttl=10
+    slw-nas._http._tcp.local slw-nas.local:5000 ttl=10
+    slw-nas._smb._tcp.local slw-nas.local:445 ttl=10
+    slw-nas._qdiscover._tcp.local slw-nas.local:5000 ttl=10
+    slw-nas._afpovertcp._tcp.local slw-nas.local:548 ttl=10
+  A:
+    slw-nas.local 192.168.1.100 ttl=10
+  AAAA:
+    slw-nas.local fe80::265e:beff:fe69:a313 ttl=10
