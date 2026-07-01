@@ -94,20 +94,32 @@ func DecodePacket(pkt []byte) ([]model.MDNSRecord, error) {
 }
 
 func readName(pkt []byte, off int) (string, int, error) {
+	if off < 0 || off >= len(pkt) {
+		return "", off, fmt.Errorf("dns name offset out of range")
+	}
 	labels := []string{}
 	start := off
 	jumped := false
 	seen := map[int]bool{}
+	consumedLabels := 0
 	for {
 		if off >= len(pkt) {
 			return "", off, fmt.Errorf("dns name overflow")
 		}
+		if consumedLabels > 128 {
+			return "", off, fmt.Errorf("dns name too deep")
+		}
+		consumedLabels++
 		l := int(pkt[off])
-		if l&0xC0 == 0xC0 {
+		switch {
+		case l&0xC0 == 0xC0:
 			if off+1 >= len(pkt) {
 				return "", off, fmt.Errorf("bad compression pointer")
 			}
 			ptr := int(binary.BigEndian.Uint16(pkt[off:off+2]) & 0x3FFF)
+			if ptr >= len(pkt) {
+				return "", off, fmt.Errorf("compression pointer out of range")
+			}
 			if seen[ptr] {
 				return "", off, fmt.Errorf("compression loop")
 			}
@@ -118,10 +130,16 @@ func readName(pkt []byte, off int) (string, int, error) {
 			}
 			off = ptr
 			continue
-		}
-		if l == 0 {
+		case l&0xC0 != 0:
+			return "", off, fmt.Errorf("unsupported dns label type")
+		case l == 0:
 			off++
-			break
+			if jumped {
+				return strings.Join(labels, ".") + ".", start, nil
+			}
+			return strings.Join(labels, ".") + ".", off, nil
+		case l > 63:
+			return "", off, fmt.Errorf("dns label too long")
 		}
 		off++
 		if off+l > len(pkt) {
@@ -130,10 +148,6 @@ func readName(pkt []byte, off int) (string, int, error) {
 		labels = append(labels, string(pkt[off:off+l]))
 		off += l
 	}
-	if jumped {
-		return strings.Join(labels, ".") + ".", start, nil
-	}
-	return strings.Join(labels, ".") + ".", off, nil
 }
 
 func decodeTXTRData(data []byte) map[string]string {

@@ -19,7 +19,7 @@ func RunFOFA(cfg model.ScanConfig) (model.ScanResult, error) {
 		if err != nil {
 			return res, err
 		}
-		return scanner.ApplyFilters(res, cfg.CIDR, cfg.Ports)
+		return scanner.ApplyFiltersWithOptions(res, scanner.FilterOptions{CIDR: cfg.CIDR, Ports: cfg.Ports, MaxResults: cfg.MaxResults})
 	}
 	client := fofapkg.NewClient()
 	items, err := client.Search(fofapkg.Query{Query: cfg.FOFAQuery, Size: cfg.FOFASize, Fields: cfg.FOFAFields})
@@ -27,5 +27,5 @@ func RunFOFA(cfg model.ScanConfig) (model.ScanResult, error) {
 		return model.ScanResult{}, err
 	}
 	res := fofapkg.ResultsToScanResult(items)
-	return scanner.ApplyFilters(res, cfg.CIDR, cfg.Ports)
+	return scanner.ApplyFiltersWithOptions(res, scanner.FilterOptions{CIDR: cfg.CIDR, Ports: cfg.Ports, MaxResults: cfg.MaxResults})
 }

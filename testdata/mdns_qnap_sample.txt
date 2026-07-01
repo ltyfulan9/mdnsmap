@@ -32,14 +32,14 @@ services:
     fwVer=5.2.9
     fwBuildNum=20260214
   device-info:
-    Name=slw-nas
+    Name=slw-nas(AFP)
     IPv4=192.168.1.100
     IPv6=fe80::265e:beff:fe69:a313
     Hostname=slw-nas.local
     TTL=10
     model=Xserve
   548/tcp afpovertcp:
-    Name=slw-nas
+    Name=slw-nas(AFP)
     IPv4=192.168.1.100
     IPv6=fe80::265e:beff:fe69:a313
     Hostname=slw-nas.local

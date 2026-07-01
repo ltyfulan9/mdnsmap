@@ -14,18 +14,22 @@ func RunScan(cfg model.ScanConfig) (model.ScanResult, error) {
 	if cfg.CIDR == "" {
 		return model.ScanResult{}, fmt.Errorf("scan mode requires --cidr")
 	}
-	if _, err := netutil.ParseCIDR(cfg.CIDR); err != nil {
+	cidr, err := netutil.ParseCIDR(cfg.CIDR)
+	if err != nil {
 		return model.ScanResult{}, err
+	}
+	if !cfg.AllowPublic && !netutil.IsPrivateOrLinkLocalCIDR(cidr) {
+		return model.ScanResult{}, fmt.Errorf("active scan is limited to private/link-local CIDR by default; use --allow-public only for explicitly authorized networks")
 	}
 	timeout, err := time.ParseDuration(cfg.Timeout)
 	if err != nil {
 		return model.ScanResult{}, err
 	}
-	res, err := mdns.Discover(timeout)
+	res, err := mdns.DiscoverWithOptions(mdns.DiscoverOptions{Timeout: timeout, Interface: cfg.Iface})
 	if err != nil {
 		return res, err
 	}
-	return scanner.ApplyFilters(res, cfg.CIDR, cfg.Ports)
+	return scanner.ApplyFiltersWithOptions(res, scanner.FilterOptions{CIDR: cfg.CIDR, Ports: cfg.Ports, MaxResults: cfg.MaxResults})
 }
 
 func Execute(cfg model.ScanConfig) (model.ScanResult, error) {

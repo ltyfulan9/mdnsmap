@@ -56,25 +56,27 @@ func AssembleFromRecords(records []model.MDNSRecord, source string) model.ScanRe
 	srvByInstance := map[string]model.MDNSRecord{}
 	serviceTypeByInstance := map[string]string{}
 	for _, r := range records {
+		name := strings.TrimSuffix(r.Name, ".")
 		switch strings.ToUpper(r.Type) {
 		case "PTR":
 			answers.PTR = append(answers.PTR, r.Value)
-			serviceTypeByInstance[r.Value] = parser.ClassifyServiceType(r.Name)
+			serviceTypeByInstance[r.Value] = parser.ClassifyServiceType(name)
 		case "SRV":
-			answers.SRV = append(answers.SRV, fmt.Sprintf("%s %s:%d", r.Name, r.Target, r.Port))
-			srvByInstance[r.Name] = r
+			answers.SRV = append(answers.SRV, fmt.Sprintf("%s %s:%d", name, r.Target, r.Port))
+			srvByInstance[name] = r
 		case "TXT":
-			answers.TXT = append(answers.TXT, r.Name)
-			txtByInstance[r.Name] = r.TXT
+			answers.TXT = append(answers.TXT, name)
+			txtByInstance[name] = r.TXT
 		case "A":
 			answers.A = append(answers.A, r.IP)
-			hostIPv4[strings.TrimSuffix(r.Name, ".")] = r.IP
+			hostIPv4[name] = r.IP
 		case "AAAA":
 			answers.AAAA = append(answers.AAAA, r.IP)
-			hostIPv6[strings.TrimSuffix(r.Name, ".")] = r.IP
+			hostIPv6[name] = r.IP
 		}
 	}
 	var services []model.Service
+	usedTXT := map[string]bool{}
 	for instance, srv := range srvByInstance {
 		host := strings.TrimSuffix(srv.Target, ".")
 		txt := txtByInstance[instance]
@@ -88,10 +90,40 @@ func AssembleFromRecords(records []model.MDNSRecord, source string) model.ScanRe
 		svc := model.Service{Name: parser.FriendlyInstanceName(instance, serviceType), ServiceType: serviceType, Protocol: "tcp", Port: srv.Port, PortText: fmt.Sprintf("%d/tcp", srv.Port), Host: host, Hostname: host, IPv4: hostIPv4[host], IPv6: hostIPv6[host], TTL: srv.TTL, TXT: txt, Raw: instance, Source: source}
 		parser.EnrichService(&svc)
 		services = append(services, svc)
+		usedTXT[instance] = true
+	}
+	// Some DNS-SD records, especially _device-info._tcp.local, can carry useful
+	// TXT banner data without a meaningful service port. Preserve them as no-port
+	// services instead of dropping the asset from the measurement output.
+	for instance, txt := range txtByInstance {
+		if usedTXT[instance] {
+			continue
+		}
+		serviceType := serviceTypeByInstance[instance]
+		if serviceType == "" {
+			serviceType = parser.ClassifyServiceType(instance)
+		}
+		if serviceType == "unknown" && !strings.Contains(instance, "device-info") {
+			continue
+		}
+		hostname := txt["Hostname"]
+		if hostname == "" {
+			hostname = txt["host"]
+		}
+		svc := model.Service{Name: parser.FriendlyInstanceName(instance, serviceType), ServiceType: serviceType, Protocol: "tcp", NoPort: true, Hostname: hostname, Host: hostname, IPv4: hostIPv4[hostname], IPv6: hostIPv6[hostname], TXT: txt, Raw: instance, Source: source}
+		parser.EnrichService(&svc)
+		services = append(services, svc)
 	}
 	res := model.ScanResult{Services: services, Answers: answers, RawRecords: records}
+	res.Summary.Source = source
 	res.Assets = AssembleAssets(services, answers, records, source)
 	res.Summary.AssetCount = len(res.Assets)
 	res.Summary.ServiceCount = len(services)
+	res.Summary.RecordCount = len(records)
+	res.Summary.PTRCount = len(answers.PTR)
+	res.Summary.SRVCount = len(answers.SRV)
+	res.Summary.TXTCount = len(answers.TXT)
+	res.Summary.ACount = len(answers.A)
+	res.Summary.AAAACount = len(answers.AAAA)
 	return res
 }

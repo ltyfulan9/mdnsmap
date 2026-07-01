@@ -10,7 +10,7 @@ import (
 )
 
 func ParseArgs(args []string, stderr io.Writer) (model.ScanConfig, error) {
-	cfg := model.ScanConfig{Output: "text", Timeout: "5s", Ports: "1-65535", Concurrency: 4, FOFASize: 20, FOFAFields: "host,ip,port,protocol,banner"}
+	cfg := model.ScanConfig{Output: "text", Timeout: "5s", Ports: "1-65535", Concurrency: 4, FOFASize: 20, FOFAFields: "host,ip,port,protocol,banner", MaxResults: 0}
 	if len(args) == 0 {
 		return cfg, fmt.Errorf("missing command: scan, parse, fofa")
 	}
@@ -32,7 +32,9 @@ func ParseArgs(args []string, stderr io.Writer) (model.ScanConfig, error) {
 	fs.StringVar(&cfg.FOFAQuery, "query", `protocol="mdns"`, "FOFA query")
 	fs.IntVar(&cfg.FOFASize, "size", 20, "FOFA result size")
 	fs.StringVar(&cfg.FOFAFields, "fields", "host,ip,port,protocol,banner", "FOFA fields")
-	fs.StringVar(&cfg.Iface, "iface", "", "Network interface name, reserved")
+	fs.StringVar(&cfg.Iface, "iface", "", "Network interface name for active mDNS scan")
+	fs.BoolVar(&cfg.AllowPublic, "allow-public", false, "Allow public CIDR in active scan; default is private/link-local only")
+	fs.IntVar(&cfg.MaxResults, "max-results", 0, "Optional max services to keep after filtering")
 	fs.BoolVar(&cfg.Verbose, "verbose", false, "Verbose logging")
 	fs.BoolVar(&cfg.ShowVersion, "version", false, "Show version")
 	if err := fs.Parse(args[1:]); err != nil {

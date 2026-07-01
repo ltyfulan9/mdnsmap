@@ -22,5 +22,5 @@ func RunParse(cfg model.ScanConfig) (model.ScanResult, error) {
 	if err != nil {
 		return res, err
 	}
-	return scanner.ApplyFilters(res, cfg.CIDR, cfg.Ports)
+	return scanner.ApplyFiltersWithOptions(res, scanner.FilterOptions{CIDR: cfg.CIDR, Ports: cfg.Ports, MaxResults: cfg.MaxResults})
 }
